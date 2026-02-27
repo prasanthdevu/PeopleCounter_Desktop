@@ -7,18 +7,20 @@ using System.ComponentModel;
 using System.Linq;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 
 namespace PeopleCounterDesktop.ViewModels
 {
-    public class BuildingSensorsViewModel: INotifyPropertyChanged
+    public class BuildingSensorsViewModel : INotifyPropertyChanged
     {
         private readonly PeopleCounterApiService _api;
         private readonly PeopleCounterSignalRService _signalR;
+
         private bool _signalRInitialized;
         private string _building = string.Empty;
-        public ObservableCollection<PeopleCounterModel> Sensors { get; } = new();
 
+        public ObservableCollection<PeopleCounterModel> Sensors { get; } = new();
+        private PeriodicTimer? _statusTimer;
+        private CancellationTokenSource? _pollingCts;
 
         public string Building
         {
@@ -40,16 +42,17 @@ namespace PeopleCounterDesktop.ViewModels
             }
         }
 
-        public BuildingSensorsViewModel(PeopleCounterApiService api, PeopleCounterSignalRService signalR)
+        public BuildingSensorsViewModel(
+            PeopleCounterApiService api,
+            PeopleCounterSignalRService signalR)
         {
             _api = api;
             _signalR = signalR;
-            IsAdmin = false;
         }
 
         public void SetBuilding(string building)
         {
-            _building = building;
+            Building = building;
         }
 
         public async Task InitializeAsync()
@@ -61,7 +64,63 @@ namespace PeopleCounterDesktop.ViewModels
 
             await LoadUserRoleAsync();
             await LoadSensorsAsync();
+            await LoadSensorStatusesAsync();
             await SetupSignalRAsync();
+
+            StartStatusPolling();
+        }
+
+
+        private async Task LoadSensorStatusesAsync()
+        {
+            try
+            {
+                var statuses = await _api.GetSensorStatuses();
+
+
+                foreach (var status in statuses)
+                {
+                    var sensor = Sensors.FirstOrDefault(s => s.Device == status.Device);
+                    if (sensor != null)
+                    {
+                        sensor.IsOnline = status.IsOnline;
+                        sensor.LastSeen = status.LastSeen;
+                        sensor.IpAddress = status.IpAddress;
+                    }
+                }
+
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Status fetch failed: {ex.Message}");
+            }
+        }
+
+        private void StartStatusPolling()
+        {
+            _pollingCts = new CancellationTokenSource();
+            _statusTimer = new PeriodicTimer(TimeSpan.FromMinutes(2));
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    while (await _statusTimer.WaitForNextTickAsync(_pollingCts.Token))
+                    {
+                        await LoadSensorStatusesAsync();
+                    }
+                }
+                catch (OperationCanceledException) { }
+            });
+        }
+
+        public void StopPolling()
+        {
+            _pollingCts?.Cancel();
+            _statusTimer?.Dispose();
+            _pollingCts?.Dispose();
+            _statusTimer = null;
+            _pollingCts = null;
         }
 
         private async Task LoadUserRoleAsync()
@@ -84,11 +143,13 @@ namespace PeopleCounterDesktop.ViewModels
             Sensors.Clear();
 
             var data = await _api.GetSensors(Building);
+
             foreach (var sensor in data)
             {
                 sensor.ResetCommand = new Command(() =>
                     ResetDevice(sensor).FireAndForget());
 
+                // IsOnline & LastSeen come from backend
                 Sensors.Add(sensor);
             }
         }
@@ -102,7 +163,8 @@ namespace PeopleCounterDesktop.ViewModels
                 "SensorUpdated",
                 sensor =>
                 {
-                    if (sensor.Location != Building) return;
+                    if (sensor.Location != Building)
+                        return;
 
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
@@ -110,49 +172,18 @@ namespace PeopleCounterDesktop.ViewModels
                             .FirstOrDefault(x => x.Device == sensor.Device);
 
                         if (existing == null)
+                        {
                             Sensors.Add(sensor);
+                        }
                         else
                         {
                             existing.Total_IN = sensor.Total_IN;
                             existing.Total_Out = sensor.Total_Out;
                             existing.Capacity = sensor.Capacity;
                             existing.TimeStamp = sensor.TimeStamp;
+                            existing.IsOnline = sensor.IsOnline;
+                            existing.LastSeen = sensor.LastSeen;
                         }
-                    });
-                });
-
-            _signalR.Connection.On<string>(
-                "BuildingReset",
-                building =>
-                {
-                    if (building != Building) return;
-
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        foreach (var sensor in Sensors)
-                        {
-                            sensor.Total_IN = 0;
-                            sensor.Total_Out = 0;
-                            sensor.Capacity = 0;
-                            sensor.TimeStamp = DateTime.Now;
-                        }
-                    });
-                });
-
-
-            _signalR.Connection.On<string>(
-                "DeviceReset",
-                deviceId =>
-                {
-                    var sensor = Sensors.FirstOrDefault(x => x.Device == deviceId);
-                    if (sensor == null) return;
-
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        sensor.Total_IN = 0;
-                        sensor.Total_Out = 0;
-                        sensor.Capacity = 0;
-                        sensor.TimeStamp = DateTime.Now;
                     });
                 });
         }
@@ -162,6 +193,7 @@ namespace PeopleCounterDesktop.ViewModels
             if (device == null) return;
 
             await _api.ResetDevice(device.Device);
+
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 device.Total_IN = 0;
@@ -198,11 +230,7 @@ namespace PeopleCounterDesktop.ViewModels
     }
 }
 
-
 public static class TaskExtensions
 {
-    public static void FireAndForget(this Task task)
-    {
-       
-    }
+    public static void FireAndForget(this Task task) { }
 }

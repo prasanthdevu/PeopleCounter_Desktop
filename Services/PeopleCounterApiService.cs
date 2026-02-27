@@ -146,5 +146,11 @@ namespace PeopleCounterDesktop.Services
                    ?? new();
         }
 
+        public async Task<List<SensorStatusDto>> GetSensorStatuses()
+        {
+            var response = await ApiClient.Client.GetFromJsonAsync<List<SensorStatusDto>>("device/status");
+            return response ?? new List<SensorStatusDto>();
+        }
+
     }
 }

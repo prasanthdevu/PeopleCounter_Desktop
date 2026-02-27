@@ -3,17 +3,23 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
+
 public class PeopleCounterModel : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
+
     void Notify([CallerMemberName] string? p = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(p));
 
     int _in, _out, _cap;
     DateTime _time;
+    private bool _isOnline;
+    private DateTime? _lastSeen;
+    private string _ipAddress = "";
 
     [JsonPropertyName("deviceId")]
     public string Device { get; set; } = "";
+
     [JsonPropertyName("location")]
     public string Location { get; set; } = "";
 
@@ -34,4 +40,48 @@ public class PeopleCounterModel : INotifyPropertyChanged
 
     public ICommand ResetCommand { get; set; }
 
+    public bool IsOnline
+    {
+        get => _isOnline;
+        set
+        {
+            _isOnline = value;
+            Notify();
+            Notify(nameof(StatusColor));
+            Notify(nameof(StatusText));
+        }
+    }
+
+    public DateTime? LastSeen
+    {
+        get => _lastSeen;
+        set { _lastSeen = value; Notify(); }
+    }
+
+    public string IpAddress
+    {
+        get => _ipAddress;
+        set { _ipAddress = value; Notify(); }
+    }
+
+    public Color StatusColor => IsOnline ? Color.FromArgb("#10B981") : Color.FromArgb("#EF4444");
+    public string StatusText => IsOnline ? "Online" : "Offline";
+}
+
+public class SensorStatusDto
+{
+    [JsonPropertyName("device")]
+    public string Device { get; set; } = "";
+
+    [JsonPropertyName("location")]
+    public string Location { get; set; } = "";
+
+    [JsonPropertyName("isOnline")]
+    public bool IsOnline { get; set; }
+
+    [JsonPropertyName("lastSeen")]
+    public DateTime? LastSeen { get; set; }
+
+    [JsonPropertyName("ipAddress")]
+    public string IpAddress { get; set; } = "";
 }

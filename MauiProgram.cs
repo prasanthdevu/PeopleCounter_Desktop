@@ -53,7 +53,7 @@ namespace PeopleCounterDesktop
             builder.Services.AddTransient<AppShellViewModel>();
 
 
-            return builder.Build();
+           return builder.Build();
         }
     }
 }

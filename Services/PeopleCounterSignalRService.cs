@@ -12,7 +12,7 @@ namespace PeopleCounterDesktop.Services
         public PeopleCounterSignalRService()
         {
             Connection = new HubConnectionBuilder()
-                .WithUrl("http://localhost:5000/peopleCounterHub")
+                .WithUrl("http://192.168.88.13:5000/peopleCounterHub")
                 .WithAutomaticReconnect()
                 .Build();
         }
