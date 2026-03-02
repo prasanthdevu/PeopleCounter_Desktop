@@ -1,0 +1,26 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36930.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PeopleCounterDesktop", "PeopleCounterDesktop.csproj", "{D309D56F-7389-40B3-7402-8ECFB68AC668}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D309D56F-7389-40B3-7402-8ECFB68AC668}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D309D56F-7389-40B3-7402-8ECFB68AC668}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D309D56F-7389-40B3-7402-8ECFB68AC668}.Debug|Any CPU.Deploy.0 = Debug|Any CPU
+		{D309D56F-7389-40B3-7402-8ECFB68AC668}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D309D56F-7389-40B3-7402-8ECFB68AC668}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {8A1AB831-D0E1-4000-8F06-B67F1362507D}
+	EndGlobalSection
+EndGlobal

@@ -37,6 +37,10 @@ public partial class BuildingSensorsPage : ContentPage
     protected override async void OnDisappearing()
     {
         base.OnDisappearing();
+
+        // Stop polling timer first
+        _vm?.StopPolling();
+
         try
         {
             if (_signalR.IsConnected)

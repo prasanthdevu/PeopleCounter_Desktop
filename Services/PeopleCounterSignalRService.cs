@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR.Client;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace PeopleCounterDesktop.Services
@@ -12,9 +13,14 @@ namespace PeopleCounterDesktop.Services
         public PeopleCounterSignalRService()
         {
             Connection = new HubConnectionBuilder()
-                .WithUrl("http://localhost:5000/peopleCounterHub")
-                .WithAutomaticReconnect()
-                .Build();
+               .WithUrl("http://192.168.88.16:5000/peopleCounterHub")
+               .AddJsonProtocol(options =>
+               {
+                   options.PayloadSerializerOptions.PropertyNameCaseInsensitive = true;
+                   options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+               })
+               .WithAutomaticReconnect()
+               .Build();
         }
 
         public async Task StartAsync()

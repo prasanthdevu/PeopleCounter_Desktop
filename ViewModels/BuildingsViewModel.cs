@@ -16,32 +16,35 @@ using static PeopleCounterDesktop.ViewModels.BuildingSensorsViewModel;
 
 namespace PeopleCounterDesktop.ViewModels;
 
-public class BuildingsViewModel
+public class BuildingsViewModel : INotifyPropertyChanged
 {
     private readonly PeopleCounterApiService _api;
     private readonly PeopleCounterSignalRService _signalR;
     private bool _initialized;
 
-    public ICommand ResetBuildingCommand =>
-    new Command<BuildingSummary>(async building =>
-    {
+    private ICommand? _resetBuildingCommand;
+    public ICommand ResetBuildingCommand => _resetBuildingCommand ??=
+        new Command<BuildingSummary>(async building =>
+        {
+            if (!IsAdmin || building == null) return;
 
-        if (!IsAdmin || building == null)
-            return;
+            bool confirm = await Application.Current.MainPage.DisplayAlert(
+                "Confirm Reset",
+                $"Reset all devices in '{building.Building}'?",
+                "Reset", "Cancel");
 
-        bool confirm = await Application.Current.MainPage.DisplayAlert(
-            "Confirm Reset",
-            $"Reset all devices in '{building.Building}'?",
-            "Reset",
-            "Cancel");
+            if (!confirm) return;
 
-        if (!confirm)
-            return;
-
-
-        await _api.ResetBuilding(building.Building);
-
-    });
+            try
+            {
+                await _api.ResetBuilding(building.Building);
+            }
+            catch (Exception ex)
+            {
+                await Application.Current.MainPage.DisplayAlert(
+                    "Error", ex.Message, "OK");
+            }
+        });
 
 
     public ObservableCollection<BuildingSummary> Buildings { get; } = new();
@@ -114,9 +117,12 @@ public class BuildingsViewModel
                                Buildings.Add(u);
                            else
                            {
-                               existing.TotalIn = u.TotalIn;
-                               existing.TotalOut = u.TotalOut;
-                               existing.TotalCapacity = u.TotalCapacity;
+                               if (existing.TotalIn != u.TotalIn)
+                                   existing.TotalIn = u.TotalIn;
+                               if (existing.TotalOut != u.TotalOut)
+                                   existing.TotalOut = u.TotalOut;
+                               if (existing.TotalCapacity != u.TotalCapacity)
+                                   existing.TotalCapacity = u.TotalCapacity;
                            }
                        }
                    });

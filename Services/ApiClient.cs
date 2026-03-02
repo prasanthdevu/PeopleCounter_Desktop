@@ -22,7 +22,7 @@ namespace PeopleCounterDesktop.Services
 
             Client = new HttpClient(handler)
             {
-                BaseAddress = new Uri("http://localhost:5000/")
+                BaseAddress = new Uri("http://192.168.88.16:5000/")
             };
         }
     }
