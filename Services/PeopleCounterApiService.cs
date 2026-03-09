@@ -84,22 +84,7 @@ namespace PeopleCounterDesktop.Services
             response.EnsureSuccessStatusCode();
         }
 
-        public async Task<List<SegmentChartModel>> GetChartAsync(
-                string deviceId,
-                DateTime from,
-                DateTime to,
-                string bucket)
-        {
-            var url =
-                $"device/chart?" +
-                $"deviceId={deviceId}" +
-                $"&from={from:yyyy-MM-ddTHH:mm:ss}" +
-                $"&to={to:yyyy-MM-ddTHH:mm:ss}" +
-                $"&bucket={bucket}";
-
-            var result = await _httpClient.GetFromJsonAsync<List<SegmentChartModel>>(url);
-            return result ?? new();
-        }
+       
 
         public async Task<List<SensorTrendDto>> GetTrendAsync(string deviceId, DateTime from, DateTime to, string bucket)
         {

@@ -42,6 +42,13 @@ namespace PeopleCounterDesktop.ViewModels
             }
         }
 
+        private bool _isLoading;
+        public bool IsLoading
+        {
+            get => _isLoading;
+            set => SetProperty(ref _isLoading, value);
+        }
+
         public BuildingSensorsViewModel(
             PeopleCounterApiService api,
             PeopleCounterSignalRService signalR)
@@ -61,13 +68,20 @@ namespace PeopleCounterDesktop.ViewModels
                 return;
 
             _signalRInitialized = true;
+            IsLoading = true;
 
-            await LoadUserRoleAsync();
-            await LoadSensorsAsync();
-            await LoadSensorStatusesAsync();
-            await SetupSignalRAsync();
-
-            StartStatusPolling();
+            try
+            {
+                await LoadUserRoleAsync();
+                await LoadSensorsAsync();
+                await LoadSensorStatusesAsync();
+                await SetupSignalRAsync();
+                StartStatusPolling();
+            }
+            finally
+            {
+                IsLoading = false;
+            }
         }
 
 
@@ -125,6 +139,7 @@ namespace PeopleCounterDesktop.ViewModels
                 }
             });
         }
+
 
         public void StopPolling()
         {
@@ -189,6 +204,9 @@ namespace PeopleCounterDesktop.ViewModels
                             // Assign reset command before adding
                             sensor.ResetCommand = new Command(() =>
                                 ResetDevice(sensor).FireAndForget());
+                            sensor.Status = "Online";
+                            sensor.IsOnline = true;
+                            sensor.LastSeen = DateTime.Now;
                             Sensors.Add(sensor);
                         }
                         else
@@ -197,6 +215,9 @@ namespace PeopleCounterDesktop.ViewModels
                             existing.Total_Out = sensor.Total_Out;
                             existing.Capacity = sensor.Capacity;
                             existing.TimeStamp = sensor.TimeStamp;
+                            existing.Status = "Online";
+                            existing.IsOnline = true;
+                            sensor.LastSeen = DateTime.Now;
                             // Do NOT update Status/IsOnline here
                             // Status comes from health check only
                         }

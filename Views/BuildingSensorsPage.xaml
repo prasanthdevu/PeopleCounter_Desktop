@@ -14,10 +14,15 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <VerticalStackLayout>
+    <Grid>
 
-        <!-- HEADER -->
-        <Label Text="{Binding Building, StringFormat='LOCATION - {0}'}"
+        <ScrollView IsVisible="{Binding IsLoading, Converter={StaticResource InvertedBoolConverter}}">
+
+            <!-- MAIN CONTENT — hidden while loading -->
+            <VerticalStackLayout>
+
+                <!-- HEADER -->
+                <Label Text="{Binding Building, StringFormat='LOCATION - {0}'}"
                FontSize="30"
                Padding="20,10,0,0"
                FontFamily="PoppinsBold"
@@ -25,147 +30,176 @@
                HorizontalOptions="Fill"
                TextColor="White"/>
 
-        <!-- SENSOR GRID -->
-        <CollectionView ItemsSource="{Binding Sensors}">
 
-            <CollectionView.ItemsLayout>
-                <GridItemsLayout Orientation="Vertical"
+
+                <!-- SENSOR GRID -->
+                <CollectionView ItemsSource="{Binding Sensors}">
+
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout Orientation="Vertical"
                                  HorizontalItemSpacing="5"
                                  VerticalItemSpacing="15"
                                  Span="3" />
-            </CollectionView.ItemsLayout>
+                    </CollectionView.ItemsLayout>
 
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
 
-                    <Border Padding="10">
+                            <Border Padding="10">
 
-                        <Border.Shadow>
-                            <Shadow Brush="#33000000"
+                                <Border.Shadow>
+                                    <Shadow Brush="#33000000"
                                     Radius="10"
                                     Opacity="1"/>
-                        </Border.Shadow>
+                                </Border.Shadow>
 
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="20"/>
-                        </Border.StrokeShape>
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="20"/>
+                                </Border.StrokeShape>
 
-                        <Border.Background>
-                            <SolidColorBrush Color="WhiteSmoke"/>
-                        </Border.Background>
+                                <Border.Background>
+                                    <SolidColorBrush Color="WhiteSmoke"/>
+                                </Border.Background>
 
-                        <VerticalStackLayout Padding="20" Spacing="14">
+                                <VerticalStackLayout Padding="20" Spacing="14">
 
-                            <!-- DEVICE NAME -->
-                            <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding Device}"
+                                    <!-- DEVICE NAME -->
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding Device}"
                                    FontSize="22"
                                    FontFamily="PoppinsBold"
                                    TextColor="#333"/>
 
-                            <Label Text="{Binding SubLocation, StringFormat='Sub Location: {0}'}"
+                                        <Label Text="{Binding SubLocation, StringFormat='Sub Location: {0}'}"
                                    FontSize="13"
                                    FontFamily="PoppinsRegular"
                                    TextColor="#555"/>
-                            </VerticalStackLayout>
+                                    </VerticalStackLayout>
 
 
 
-                            <HorizontalStackLayout Spacing="6" Padding="0,4,0,0">
-                                <Ellipse WidthRequest="10"                                             HeightRequest="10"                                             Fill="{Binding StatusColor}"                                             VerticalOptions="Center"/>
-                                <Label Text="{Binding StatusText}"                                           FontSize="12"                                           FontFamily="PoppinsSemiBold"                                           TextColor="{Binding StatusColor}"                                           VerticalOptions="Center"/>
-                            </HorizontalStackLayout>
+                                    <HorizontalStackLayout Spacing="6" Padding="0,4,0,0">
+                                        <Ellipse WidthRequest="10"                                             HeightRequest="10"                                             Fill="{Binding StatusColor}"                                             VerticalOptions="Center"/>
+                                        <Label Text="{Binding StatusText}"                                           FontSize="12"                                           FontFamily="PoppinsSemiBold"                                           TextColor="{Binding StatusColor}"                                           VerticalOptions="Center"/>
+                                    </HorizontalStackLayout>
 
-                            <!-- COUNTERS -->
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                                    <!-- COUNTERS -->
+                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
 
-                                <!-- IN -->
-                                <Border Grid.Column="0"
+                                        <!-- IN -->
+                                        <Border Grid.Column="0"
                                         BackgroundColor="#E6F9F2"
                                         Padding="12"
                                         StrokeThickness="0">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10"/>
-                                    </Border.StrokeShape>
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="10"/>
+                                            </Border.StrokeShape>
 
-                                    <VerticalStackLayout>
-                                        <Label Text="{Binding Total_IN}"
+                                            <VerticalStackLayout>
+                                                <Label Text="{Binding Total_IN}"
                                                FontSize="24"
                                                FontFamily="PoppinsBold"
                                                TextColor="#10B981"
                                                HorizontalTextAlignment="Center"/>
-                                        <Label Text="Entries"
+                                                <Label Text="Entries"
                                                FontSize="11"
                                                HorizontalTextAlignment="Center"/>
-                                    </VerticalStackLayout>
-                                </Border>
+                                            </VerticalStackLayout>
+                                        </Border>
 
-                                <!-- OUT -->
-                                <Border Grid.Column="1"
+                                        <!-- OUT -->
+                                        <Border Grid.Column="1"
                                         BackgroundColor="#FEECEC"
                                         Padding="12"
                                         StrokeThickness="0">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10"/>
-                                    </Border.StrokeShape>
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="10"/>
+                                            </Border.StrokeShape>
 
-                                    <VerticalStackLayout>
-                                        <Label Text="{Binding Total_Out}"
+                                            <VerticalStackLayout>
+                                                <Label Text="{Binding Total_Out}"
                                                FontSize="24"
                                                FontFamily="PoppinsBold"
                                                TextColor="#EF4444"
                                                HorizontalTextAlignment="Center"/>
-                                        <Label Text="Exits"
+                                                <Label Text="Exits"
                                                FontSize="11"
                                                HorizontalTextAlignment="Center"/>
-                                    </VerticalStackLayout>
-                                </Border>
+                                            </VerticalStackLayout>
+                                        </Border>
 
-                                <!-- CAPACITY -->
-                                <Border Grid.Column="2"
+                                        <!-- CAPACITY -->
+                                        <Border Grid.Column="2"
                                         BackgroundColor="#EEF2FF"
                                         Padding="12"
                                         StrokeThickness="0">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10"/>
-                                    </Border.StrokeShape>
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="10"/>
+                                            </Border.StrokeShape>
 
-                                    <VerticalStackLayout>
-                                        <Label Text="{Binding Capacity}"
+                                            <VerticalStackLayout>
+                                                <Label Text="{Binding Capacity}"
                                                FontSize="24"
                                                FontFamily="PoppinsBold"
                                                TextColor="#3B82F6"
                                                HorizontalTextAlignment="Center"/>
-                                        <Label Text="Inside"
+                                                <Label Text="Inside"
                                                FontSize="11"
                                                HorizontalTextAlignment="Center"/>
-                                    </VerticalStackLayout>
-                                </Border>
+                                            </VerticalStackLayout>
+                                        </Border>
 
-                            </Grid>
+                                    </Grid>
 
-                            <!-- LAST UPDATED -->
-                            <Label Text="{Binding TimeStamp, StringFormat='Last updated: {0:HH:mm:ss}'}"
+                                    <!-- LAST UPDATED -->
+                                    <Label Text="{Binding TimeStamp, StringFormat='Last updated: {0:HH:mm:ss}'}"
                                    FontSize="11"
                                    TextColor="#9CA3AF"
                                    HorizontalOptions="End"/>
 
-                            <!-- RESET BUTTON -->
-                            <Button Text="Reset"
+                                    <!-- RESET BUTTON -->
+                                    <Button Text="Reset"
                                     Command="{Binding ResetCommand}"
                                     IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.IsAdmin}"
                                     BackgroundColor="Red"
                                     TextColor="White"
                                     FontSize="12"/>
 
-                        </VerticalStackLayout>
+                                </VerticalStackLayout>
 
-                    </Border>
+                            </Border>
 
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
 
-        </CollectionView>
+                </CollectionView>
 
-    </VerticalStackLayout>
+        </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid IsVisible="{Binding IsLoading}"
+              BackgroundColor="#CC1E1E1E">
+
+                <VerticalStackLayout
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                Spacing="16">
+
+                    <ActivityIndicator
+                    IsRunning="{Binding IsLoading}"
+                    Color="#1E88E5"
+                    WidthRequest="50"
+                    HeightRequest="50"/>
+
+                    <Label Text="Loading sensors..."
+                       FontFamily="PoppinsRegular"
+                       FontSize="14"
+                       TextColor="White"
+                       HorizontalTextAlignment="Center"/>
+
+                </VerticalStackLayout>
+
+            </Grid>
+
+    </Grid>
 </ContentPage>
