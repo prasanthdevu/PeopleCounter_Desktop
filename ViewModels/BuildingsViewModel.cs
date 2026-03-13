@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using PeopleCounterDesktop.Models;
@@ -16,11 +16,13 @@ using static PeopleCounterDesktop.ViewModels.BuildingSensorsViewModel;
 
 namespace PeopleCounterDesktop.ViewModels;
 
-public class BuildingsViewModel : INotifyPropertyChanged
+public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly PeopleCounterApiService _api;
     private readonly PeopleCounterSignalRService _signalR;
     private bool _initialized;
+    private bool _disposed;
+    private IDisposable? _buildingSummarySubscription;
 
     private ICommand? _resetBuildingCommand;
     public ICommand ResetBuildingCommand => _resetBuildingCommand ??=
@@ -46,10 +48,22 @@ public class BuildingsViewModel : INotifyPropertyChanged
             }
         });
 
+    private ICommand? _openBuildingCommand;
+    public ICommand OpenBuildingCommand => _openBuildingCommand ??=
+        new Command<string>(async building =>
+        {
+            try
+            {
+                await Shell.Current.GoToAsync(nameof(BuildingSensorsPage),
+                    new Dictionary<string, object> { ["Building"] = building });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Navigation failed: {ex.Message}");
+            }
+        });
 
     public ObservableCollection<BuildingSummary> Buildings { get; } = new();
-
-    public ICommand OpenBuildingCommand => new Command<string>(OpenBuilding);
 
     private bool _isAdmin;
     public bool IsAdmin
@@ -58,8 +72,12 @@ public class BuildingsViewModel : INotifyPropertyChanged
         set => SetProperty(ref _isAdmin, value);
     }
 
-
-
+    private bool _isLoading;
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set => SetProperty(ref _isLoading, value);
+    }
 
     public BuildingsViewModel(
         PeopleCounterApiService api,
@@ -72,77 +90,118 @@ public class BuildingsViewModel : INotifyPropertyChanged
 
     private async Task LoadUserRoleAsync()
     {
-        var cookie = await AuthCookieStore.GetCookie();
-        if (string.IsNullOrEmpty(cookie))
+        try
         {
-            IsAdmin = false;
-            return;
+            var cookie = await AuthCookieStore.GetCookie();
+            if (string.IsNullOrEmpty(cookie))
+            {
+                IsAdmin = false;
+                return;
+            }
+
+            var me = await ApiClient.Client
+                .GetFromJsonAsync<UserInfo>("auth/me");
+
+            IsAdmin = me?.Roles.Contains("Admin") == true;
         }
-
-        var me = await ApiClient.Client
-            .GetFromJsonAsync<UserInfo>("auth/me");
-
-        IsAdmin = me?.Roles.Contains("Admin") == true;
+        catch (Exception ex)
+        {
+            Console.WriteLine($"LoadUserRole failed: {ex.Message}");
+            IsAdmin = false;
+        }
     }
 
     public async Task InitializeAsync()
     {
-        if (_initialized) 
+        if (_initialized)
             return;
 
-        _initialized = true;
+        IsLoading = true;
+        bool success = false;
 
-        await LoadUserRoleAsync();
+        try
+        {
+            var buildingsTask = _api.GetBuildings();
+            var roleTask = LoadUserRoleAsync();
 
-        Buildings.Clear();
-        var data = await _api.GetBuildings();
-        foreach (var b in data)
-            Buildings.Add(b);
+            await Task.WhenAll(buildingsTask, roleTask);
 
-        await _signalR.StartAsync();
-        await _signalR.JoinDashboard();
+            var data = await buildingsTask;
 
-        _signalR.Connection.On<List<BuildingSummary>>(
-               "BuildingSummaryUpdated",
-               updates =>
-               {
-                   MainThread.BeginInvokeOnMainThread(() =>
-                   {
-                       foreach (var u in updates)
-                       {
-                           var existing = Buildings
-                               .FirstOrDefault(x => x.Building == u.Building);
+            Buildings.Clear();
+            foreach (var b in data)
+                Buildings.Add(b);
 
-                           if (existing == null)
-                               Buildings.Add(u);
-                           else
-                           {
-                               if (existing.TotalIn != u.TotalIn)
-                                   existing.TotalIn = u.TotalIn;
-                               if (existing.TotalOut != u.TotalOut)
-                                   existing.TotalOut = u.TotalOut;
-                               if (existing.TotalCapacity != u.TotalCapacity)
-                                   existing.TotalCapacity = u.TotalCapacity;
-                           }
-                       }
-                   });
-               });
+            await _signalR.StartAsync();
+            await _signalR.JoinDashboard();
+
+            _buildingSummarySubscription = _signalR.Connection.On<List<BuildingSummary>>(
+                "BuildingSummaryUpdated",
+                updates =>
+                {
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        foreach (var u in updates)
+                        {
+                            var existing = Buildings
+                                .FirstOrDefault(x => x.Building == u.Building);
+
+                            if (existing == null)
+                                Buildings.Add(u);
+                            else
+                            {
+                                if (existing.TotalIn != u.TotalIn)
+                                    existing.TotalIn = u.TotalIn;
+                                if (existing.TotalOut != u.TotalOut)
+                                    existing.TotalOut = u.TotalOut;
+                                if (existing.TotalCapacity != u.TotalCapacity)
+                                    existing.TotalCapacity = u.TotalCapacity;
+                            }
+                        }
+                    });
+                });
+
+            _signalR.Reconnected += OnSignalRReconnected;
+
+            success = true;
+        }
+        catch (TaskCanceledException)
+        {
+            Console.WriteLine("Buildings init timed out or was cancelled.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Buildings init failed: {ex.Message}");
+        }
+        finally
+        {
+            IsLoading = false;
+            if (success)
+                _initialized = true;
+        }
     }
 
-    private string _building = string.Empty;
-
-    public void SetBuilding(string building)
+    private async Task OnSignalRReconnected(string? connectionId)
     {
-        _building = building;
+        try
+        {
+            await _signalR.JoinDashboard();
+            Console.WriteLine("Re-joined dashboard after reconnect.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Re-join dashboard after reconnect failed: {ex.Message}");
+        }
     }
 
-    private async void OpenBuilding(string building)
+    public void Dispose()
     {
-        await Shell.Current.GoToAsync(nameof(BuildingSensorsPage),
-            new Dictionary<string, object> { ["Building"] = building });
+        if (_disposed) return;
+        _disposed = true;
+
+        _signalR.Reconnected -= OnSignalRReconnected;
+        _buildingSummarySubscription?.Dispose();
     }
-
-
 
     public event PropertyChangedEventHandler? PropertyChanged;
     protected bool SetProperty<T>(
@@ -160,5 +219,4 @@ public class BuildingsViewModel : INotifyPropertyChanged
 
         return true;
     }
-
 }

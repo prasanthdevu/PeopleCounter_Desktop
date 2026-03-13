@@ -7,7 +7,7 @@ public partial class BuildingsPage : ContentPage
     private readonly BuildingsViewModel _vm;
     public BuildingsPage(BuildingsViewModel vm)
     {
-		InitializeComponent();
+        InitializeComponent();
         _vm = vm;
         BindingContext = _vm;
     }
@@ -16,5 +16,11 @@ public partial class BuildingsPage : ContentPage
     {
         base.OnAppearing();
         await _vm.InitializeAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm?.Dispose();
     }
 }

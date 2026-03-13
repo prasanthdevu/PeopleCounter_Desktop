@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Maui.ApplicationModel;
 using PeopleCounterDesktop.Models;
 using PeopleCounterDesktop.Services;
@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 
 namespace PeopleCounterDesktop.ViewModels
 {
-    public class BuildingSensorsViewModel : INotifyPropertyChanged
+    public class BuildingSensorsViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly PeopleCounterApiService _api;
         private readonly PeopleCounterSignalRService _signalR;
@@ -21,6 +21,8 @@ namespace PeopleCounterDesktop.ViewModels
         public ObservableCollection<PeopleCounterModel> Sensors { get; } = new();
         private PeriodicTimer? _statusTimer;
         private CancellationTokenSource? _pollingCts;
+        private IDisposable? _sensorUpdatedSubscription;
+        private bool _disposed;
 
         public string Building
         {
@@ -32,14 +34,7 @@ namespace PeopleCounterDesktop.ViewModels
         public bool IsAdmin
         {
             get => _isAdmin;
-            set
-            {
-                if (_isAdmin != value)
-                {
-                    _isAdmin = value;
-                    OnPropertyChanged();
-                }
-            }
+            set => SetProperty(ref _isAdmin, value);
         }
 
         private bool _isLoading;
@@ -67,30 +62,44 @@ namespace PeopleCounterDesktop.ViewModels
             if (_signalRInitialized)
                 return;
 
-            _signalRInitialized = true;
             IsLoading = true;
+            bool success = false;
 
             try
             {
-                await LoadUserRoleAsync();
-                await LoadSensorsAsync();
+                await Task.WhenAll(
+                    LoadUserRoleAsync(),
+                    LoadSensorsAsync()
+                );
+
                 await LoadSensorStatusesAsync();
+
                 await SetupSignalRAsync();
                 StartStatusPolling();
+
+                success = true;
+            }
+            catch (TaskCanceledException)
+            {
+                Console.WriteLine("BuildingSensors init timed out or was cancelled.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"BuildingSensors init failed: {ex.Message}");
             }
             finally
             {
                 IsLoading = false;
+                if (success)
+                    _signalRInitialized = true;
             }
         }
-
 
         private async Task LoadSensorStatusesAsync()
         {
             try
             {
                 var statuses = await _api.GetSensorStatuses();
-
 
                 foreach (var status in statuses)
                 {
@@ -103,7 +112,6 @@ namespace PeopleCounterDesktop.ViewModels
                         sensor.IpAddress = status.IpAddress;
                     }
                 }
-
             }
             catch (Exception ex)
             {
@@ -140,7 +148,6 @@ namespace PeopleCounterDesktop.ViewModels
             });
         }
 
-
         public void StopPolling()
         {
             _pollingCts?.Cancel();
@@ -152,48 +159,61 @@ namespace PeopleCounterDesktop.ViewModels
 
         private async Task LoadUserRoleAsync()
         {
-            var cookie = await AuthCookieStore.GetCookie();
-            if (string.IsNullOrEmpty(cookie))
+            try
             {
-                IsAdmin = false;
-                return;
+                var cookie = await AuthCookieStore.GetCookie();
+                if (string.IsNullOrEmpty(cookie))
+                {
+                    IsAdmin = false;
+                    return;
+                }
+
+                var me = await ApiClient.Client
+                    .GetFromJsonAsync<UserInfo>("auth/me");
+
+                IsAdmin = me?.Roles.Contains("Admin") == true;
             }
-
-            var me = await ApiClient.Client
-                .GetFromJsonAsync<UserInfo>("auth/me");
-
-            IsAdmin = me?.Roles.Contains("Admin") == true;
+            catch (Exception ex)
+            {
+                Console.WriteLine($"LoadUserRole failed: {ex.Message}");
+                IsAdmin = false;
+            }
         }
 
         private async Task LoadSensorsAsync()
         {
-            Sensors.Clear();
-
-            var data = await _api.GetSensors(Building);
-
-            foreach (var sensor in data)
+            try
             {
-                sensor.ResetCommand = new Command(() =>
-                    ResetDevice(sensor).FireAndForget());
+                var data = await _api.GetSensors(Building);
 
-                // IsOnline & LastSeen come from backend
-                Sensors.Add(sensor);
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    Sensors.Clear();
+                    foreach (var sensor in data)
+                    {
+                        sensor.ResetCommand = new Command(() =>
+                            ResetDevice(sensor).FireAndForget());
+                        Sensors.Add(sensor);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"LoadSensors failed: {ex.Message}");
             }
         }
 
-        // FIND THE ENTIRE METHOD AND REPLACE:
         private async Task SetupSignalRAsync()
         {
             await _signalR.StartAsync();
             await _signalR.JoinBuilding(Building);
 
-            _signalR.Connection.On<PeopleCounterModel>(
+            _sensorUpdatedSubscription = _signalR.Connection.On<PeopleCounterModel>(
                 "SensorUpdated",
                 sensor =>
                 {
                     if (sensor.Location != Building) return;
 
-                    // Search off main thread
                     var existing = Sensors
                         .FirstOrDefault(x => x.Device == sensor.Device);
 
@@ -201,7 +221,6 @@ namespace PeopleCounterDesktop.ViewModels
                     {
                         if (existing == null)
                         {
-                            // Assign reset command before adding
                             sensor.ResetCommand = new Command(() =>
                                 ResetDevice(sensor).FireAndForget());
                             sensor.Status = "Online";
@@ -217,12 +236,25 @@ namespace PeopleCounterDesktop.ViewModels
                             existing.TimeStamp = sensor.TimeStamp;
                             existing.Status = "Online";
                             existing.IsOnline = true;
-                            sensor.LastSeen = DateTime.Now;
-                            // Do NOT update Status/IsOnline here
-                            // Status comes from health check only
+                            existing.LastSeen = DateTime.Now;
                         }
                     });
                 });
+
+            _signalR.Reconnected += OnSignalRReconnected;
+        }
+
+        private async Task OnSignalRReconnected(string? connectionId)
+        {
+            try
+            {
+                await _signalR.JoinBuilding(Building);
+                Console.WriteLine($"Re-joined building '{Building}' after reconnect.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Re-join building after reconnect failed: {ex.Message}");
+            }
         }
 
         public async Task ResetDevice(PeopleCounterModel device)
@@ -238,6 +270,16 @@ namespace PeopleCounterDesktop.ViewModels
                 device.Capacity = 0;
                 device.TimeStamp = DateTime.Now;
             });
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            _signalR.Reconnected -= OnSignalRReconnected;
+            _sensorUpdatedSubscription?.Dispose();
+            StopPolling();
         }
 
         public record UserInfo(string Username, List<string> Roles);

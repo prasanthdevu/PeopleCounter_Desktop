@@ -185,8 +185,6 @@ namespace PeopleCounterDesktop.ViewModels
 
             MinX = MaxX = MinXThumb = MaxXThumb = double.NaN;
 
-            await Task.Delay(100);
-
             List<Models.SensorTrendDto> result;
 
             if (SelectedReportType == "Locations")
@@ -212,15 +210,12 @@ namespace PeopleCounterDesktop.ViewModels
             _lastResult = result.ToList();
 
           
-            //LINE CHART data
             foreach (var item in result)
             {
                 InValues.Add(new DateTimePoint(item.Time, item.In));
                 OutValues.Add(new DateTimePoint(item.Time, item.Out));
             }
-            //Prepare BAR CHART data (limit recent points)
             var barData = result;
-            //BAR CHART with numeric X
 
             int index = 0;
 
@@ -234,7 +229,6 @@ namespace PeopleCounterDesktop.ViewModels
                 index++;
             }
 
-            //Setup LINE CHART initial window (time-based)
             var start = result.First().Time.Ticks;
             var end = result.Last().Time.Ticks;
 

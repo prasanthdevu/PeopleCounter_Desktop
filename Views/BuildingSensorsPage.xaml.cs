@@ -7,18 +7,15 @@ namespace PeopleCounterDesktop.Views;
 [QueryProperty(nameof(Building), "Building")]
 public partial class BuildingSensorsPage : ContentPage
 {
-    private readonly PeopleCounterApiService _api;
     private readonly PeopleCounterSignalRService _signalR;
-    private BuildingSensorsViewModel _vm;
+    private BuildingSensorsViewModel? _vm;
     private readonly IServiceProvider _services;
     public string Building { get; set; }
 
     public BuildingSensorsPage(
-        PeopleCounterApiService api,
         PeopleCounterSignalRService signalR, IServiceProvider services)
     {
         InitializeComponent();
-        _api = api;
         _signalR = signalR;
         _services = services;
     }
@@ -38,8 +35,7 @@ public partial class BuildingSensorsPage : ContentPage
     {
         base.OnDisappearing();
 
-        // Stop polling timer first
-        _vm?.StopPolling();
+        _vm?.Dispose();
 
         try
         {
@@ -52,6 +48,7 @@ public partial class BuildingSensorsPage : ContentPage
         {
             Console.WriteLine($"SignalR Leave skipped: {ex.Message}");
         }
-    }
 
+        _vm = null;
+    }
 }
