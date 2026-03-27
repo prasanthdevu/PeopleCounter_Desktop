@@ -31,24 +31,27 @@ public partial class BuildingSensorsPage : ContentPage
         await _vm.InitializeAsync();
     }
 
-    protected override async void OnDisappearing()
+    protected override void OnDisappearing()
     {
         base.OnDisappearing();
 
         _vm?.Dispose();
-
-        try
-        {
-            if (_signalR.IsConnected)
-            {
-                await _signalR.LeaveBuilding(Building);
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"SignalR Leave skipped: {ex.Message}");
-        }
-
         _vm = null;
+
+        if (_signalR.IsConnected)
+        {
+            Task.Run(async () =>
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await _signalR.LeaveBuilding(Building, cts.Token);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"SignalR Leave skipped: {ex.Message}");
+                }
+            });
+        }
     }
 }

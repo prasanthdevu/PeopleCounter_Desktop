@@ -16,7 +16,7 @@ namespace PeopleCounterDesktop.Services
         public PeopleCounterSignalRService()
         {
             Connection = new HubConnectionBuilder()
-               .WithUrl("http://10.10.66.50:5000/peopleCounterHub")
+               .WithUrl(AppConfig.SignalRHubUrl)
                .AddJsonProtocol(options =>
                {
                    options.PayloadSerializerOptions.PropertyNameCaseInsensitive = true;

@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:PeopleCounterDesktop.Views"
-    Title="People Counnter"
+    Title="People Counter"
     FlyoutBackgroundColor="#1E1E1E"
     Shell.ForegroundColor="#1E88E5"
     FlyoutBehavior="Flyout">
@@ -47,6 +47,17 @@
             Title="Reports"
             Route="ReportsPage"
             ContentTemplate="{DataTemplate views:ReportsPage}" />
+    </FlyoutItem>
+
+    <FlyoutItem
+        Title="Compare"
+        Icon="report.png"
+        Route="Compare">
+
+        <ShellContent
+            Title="Compare"
+            Route="ComparePage"
+            ContentTemplate="{DataTemplate views:ComparePage}" />
     </FlyoutItem>
 
     <Shell.FlyoutFooter>

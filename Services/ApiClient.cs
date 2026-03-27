@@ -22,8 +22,8 @@ namespace PeopleCounterDesktop.Services
 
             Client = new HttpClient(handler)
             {
-                BaseAddress = new Uri("http://10.10.66.50:5000/"),
-                Timeout = TimeSpan.FromSeconds(60)
+                BaseAddress = new Uri(AppConfig.ServerBaseUrl),
+                Timeout = TimeSpan.FromSeconds(15)
             };
         }
     }

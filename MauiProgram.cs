@@ -37,19 +37,23 @@ namespace PeopleCounterDesktop
 
             builder.Logging.AddDebug();
 
-            builder.Services.AddTransient<AppShell>(); 
+            builder.Services.AddTransient<AppShell>();
             builder.Services.AddSingleton<InvertedBoolConverter>();
 
+            builder.Services.AddTransient<LoginPage>();
             builder.Services.AddTransient<BuildingsPage>();
             builder.Services.AddTransient<BuildingSensorsPage>();
             builder.Services.AddTransient<ReportsPage>();
+            builder.Services.AddTransient<ComparePage>();
 
             builder.Services.AddSingleton<PeopleCounterApiService>();
             builder.Services.AddSingleton<PeopleCounterSignalRService>();
 
+            builder.Services.AddTransient<LoginViewModel>();
             builder.Services.AddTransient<BuildingsViewModel>();
             builder.Services.AddTransient<BuildingSensorsViewModel>();
             builder.Services.AddTransient<ReportViewModel>();
+            builder.Services.AddTransient<CompareViewModel>();
             builder.Services.AddTransient<AppShellViewModel>();
 
 

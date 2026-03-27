@@ -20,9 +20,10 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly PeopleCounterApiService _api;
     private readonly PeopleCounterSignalRService _signalR;
-    private bool _initialized;
-    private bool _disposed;
+    private bool _subscribed;
     private IDisposable? _buildingSummarySubscription;
+
+    private readonly Dictionary<string, BuildingSummary> _buildingIndex = new();
 
     private ICommand? _resetBuildingCommand;
     public ICommand ResetBuildingCommand => _resetBuildingCommand ??=
@@ -85,17 +86,24 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
     {
         _api = api;
         _signalR = signalR;
-        IsAdmin = false;
     }
 
     private async Task LoadUserRoleAsync()
     {
+        // Use cached value — role does not change during a session
+        if (UserSession.IsAdmin.HasValue)
+        {
+            IsAdmin = UserSession.IsAdmin.Value;
+            return;
+        }
+
         try
         {
             var cookie = await AuthCookieStore.GetCookie();
             if (string.IsNullOrEmpty(cookie))
             {
                 IsAdmin = false;
+                UserSession.IsAdmin = false;
                 return;
             }
 
@@ -103,6 +111,7 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
                 .GetFromJsonAsync<UserInfo>("auth/me");
 
             IsAdmin = me?.Roles.Contains("Admin") == true;
+            UserSession.IsAdmin = IsAdmin;
         }
         catch (Exception ex)
         {
@@ -113,12 +122,7 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task InitializeAsync()
     {
-        if (_initialized)
-            return;
-
         IsLoading = true;
-        bool success = false;
-
         try
         {
             var buildingsTask = _api.GetBuildings();
@@ -128,12 +132,63 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 
             var data = await buildingsTask;
 
-            Buildings.Clear();
-            foreach (var b in data)
-                Buildings.Add(b);
+            // Update in place using index — O(n) total instead of O(n²)
+            var newNames = new HashSet<string>(data.Select(d => d.Building));
 
-            await _signalR.StartAsync();
-            await _signalR.JoinDashboard();
+            // Remove stale buildings (iterate backwards to avoid index shifting)
+            for (int i = Buildings.Count - 1; i >= 0; i--)
+            {
+                var b = Buildings[i];
+                if (!newNames.Contains(b.Building))
+                {
+                    _buildingIndex.Remove(b.Building);
+                    Buildings.RemoveAt(i);
+                }
+            }
+
+            // Update existing or add new
+            foreach (var d in data)
+            {
+                if (_buildingIndex.TryGetValue(d.Building, out var existing))
+                {
+                    existing.TotalIn = d.TotalIn;
+                    existing.TotalOut = d.TotalOut;
+                    existing.TotalCapacity = d.TotalCapacity;
+                }
+                else
+                {
+                    _buildingIndex[d.Building] = d;
+                    Buildings.Add(d);
+                }
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            Console.WriteLine("Buildings data load timed out or was cancelled.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Buildings data load failed: {ex.Message}");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+
+        // Unsubscribe first to avoid duplicate handlers, then re-subscribe
+        if (_subscribed)
+        {
+            _signalR.Reconnected -= OnSignalRReconnected;
+            _buildingSummarySubscription?.Dispose();
+            _buildingSummarySubscription = null;
+            _subscribed = false;
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await _signalR.StartAsync(cts.Token);
+            await _signalR.JoinDashboard(cts.Token);
 
             _buildingSummarySubscription = _signalR.Connection.On<List<BuildingSummary>>(
                 "BuildingSummaryUpdated",
@@ -143,12 +198,7 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
                     {
                         foreach (var u in updates)
                         {
-                            var existing = Buildings
-                                .FirstOrDefault(x => x.Building == u.Building);
-
-                            if (existing == null)
-                                Buildings.Add(u);
-                            else
+                            if (_buildingIndex.TryGetValue(u.Building, out var existing))
                             {
                                 if (existing.TotalIn != u.TotalIn)
                                     existing.TotalIn = u.TotalIn;
@@ -157,27 +207,25 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
                                 if (existing.TotalCapacity != u.TotalCapacity)
                                     existing.TotalCapacity = u.TotalCapacity;
                             }
+                            else
+                            {
+                                _buildingIndex[u.Building] = u;
+                                Buildings.Add(u);
+                            }
                         }
                     });
                 });
 
             _signalR.Reconnected += OnSignalRReconnected;
-
-            success = true;
+            _subscribed = true;
         }
         catch (TaskCanceledException)
         {
-            Console.WriteLine("Buildings init timed out or was cancelled.");
+            Console.WriteLine("Buildings SignalR setup timed out or was cancelled.");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Buildings init failed: {ex.Message}");
-        }
-        finally
-        {
-            IsLoading = false;
-            if (success)
-                _initialized = true;
+            Console.WriteLine($"Buildings SignalR setup failed: {ex.Message}");
         }
     }
 
@@ -196,11 +244,12 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (!_subscribed) return;
 
         _signalR.Reconnected -= OnSignalRReconnected;
         _buildingSummarySubscription?.Dispose();
+        _buildingSummarySubscription = null;
+        _subscribed = false;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

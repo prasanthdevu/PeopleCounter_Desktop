@@ -132,5 +132,30 @@ namespace PeopleCounterDesktop.Services
             return response ?? new List<SensorStatusDto>();
         }
 
+        public async Task<List<Models.DailyComparisonDto>> GetDailyComparisonAsync(
+            DateTime date,
+            string building = null,
+            string sensor = null,
+            CancellationToken ct = default)
+        {
+            var dateStr = date.ToString("yyyy-MM-dd");
+            string url;
+
+            if (!string.IsNullOrWhiteSpace(building))
+                url = $"device/daily-comparison?date={Uri.EscapeDataString(dateStr)}&building={Uri.EscapeDataString(building)}";
+            else
+                url = $"device/daily-comparison?date={Uri.EscapeDataString(dateStr)}&deviceId={Uri.EscapeDataString(sensor ?? "")}";
+
+            var response = await _httpClient.GetAsync(url, ct);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return new();
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<List<Models.DailyComparisonDto>>(cancellationToken: ct)
+                   ?? new();
+        }
+
     }
 }

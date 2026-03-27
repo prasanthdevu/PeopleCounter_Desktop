@@ -1,23 +1,26 @@
-﻿using Microsoft.Maui.Controls;
+using Microsoft.Maui.Controls;
 using PeopleCounterDesktop.Models;
 using PeopleCounterDesktop.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Input;
 
 namespace PeopleCounterDesktop.ViewModels
 {
-    class LoginViewModel : BindableObject
+    public class LoginViewModel : BindableObject
     {
-        private readonly PeopleCounterApiService _apiService = new();
+        private readonly PeopleCounterApiService _apiService;
+
+        public LoginViewModel(PeopleCounterApiService apiService)
+        {
+            _apiService = apiService;
+            LoginCommand = new Command(async () => await LoginAsync());
+        }
+
         private string _username;
         public string Username
         {
             get => _username;
-            set {
+            set
+            {
                 _username = value;
                 OnPropertyChanged();
             }
@@ -45,25 +48,7 @@ namespace PeopleCounterDesktop.ViewModels
             }
         }
 
-        private bool _isPasswordVisible;
-        public bool IsPasswordVisible
-        {
-            get => _isPasswordVisible;
-            set
-            {
-                _isPasswordVisible = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(PasswordIcon));
-            }
-        }
-        public string PasswordIcon => IsPasswordVisible ? "eye_off.png" : "eye.png";
         public ICommand LoginCommand { get; }
-        public ICommand TogglePasswordCommand { get; }
-        public LoginViewModel()
-        {
-            LoginCommand = new Command(async () => await LoginAsync());
-            TogglePasswordCommand = new Command(() => IsPasswordVisible = !IsPasswordVisible);
-        }
 
         private async Task LoginAsync()
         {
@@ -89,7 +74,6 @@ namespace PeopleCounterDesktop.ViewModels
                 {
                     await AuthCookieStore.SaveUser(Username);
                     await App.NavigateToShellAsync();
-
                 }
                 else
                 {

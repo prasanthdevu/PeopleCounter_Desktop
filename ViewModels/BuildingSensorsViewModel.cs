@@ -4,7 +4,6 @@ using PeopleCounterDesktop.Models;
 using PeopleCounterDesktop.Services;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Linq;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 
@@ -15,10 +14,14 @@ namespace PeopleCounterDesktop.ViewModels
         private readonly PeopleCounterApiService _api;
         private readonly PeopleCounterSignalRService _signalR;
 
-        private bool _signalRInitialized;
         private string _building = string.Empty;
 
         public ObservableCollection<PeopleCounterModel> Sensors { get; } = new();
+
+        // O(1) lookup for SignalR updates and status polling — kept in sync with Sensors
+        // All access happens on the main thread so a plain Dictionary is sufficient
+        private readonly Dictionary<string, PeopleCounterModel> _sensorIndex = new();
+
         private PeriodicTimer? _statusTimer;
         private CancellationTokenSource? _pollingCts;
         private IDisposable? _sensorUpdatedSubscription;
@@ -59,11 +62,7 @@ namespace PeopleCounterDesktop.ViewModels
 
         public async Task InitializeAsync()
         {
-            if (_signalRInitialized)
-                return;
-
             IsLoading = true;
-            bool success = false;
 
             try
             {
@@ -76,8 +75,6 @@ namespace PeopleCounterDesktop.ViewModels
 
                 await SetupSignalRAsync();
                 StartStatusPolling();
-
-                success = true;
             }
             catch (TaskCanceledException)
             {
@@ -90,8 +87,6 @@ namespace PeopleCounterDesktop.ViewModels
             finally
             {
                 IsLoading = false;
-                if (success)
-                    _signalRInitialized = true;
             }
         }
 
@@ -101,17 +96,20 @@ namespace PeopleCounterDesktop.ViewModels
             {
                 var statuses = await _api.GetSensorStatuses();
 
-                foreach (var status in statuses)
+                // All collection and index access must happen on the main thread
+                MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    var sensor = Sensors.FirstOrDefault(s => s.Device == status.Device);
-                    if (sensor != null)
+                    foreach (var status in statuses)
                     {
-                        sensor.Status = status.Status;
-                        sensor.IsOnline = status.IsOnline;
-                        sensor.LastSeen = status.LastSeen;
-                        sensor.IpAddress = status.IpAddress;
+                        if (_sensorIndex.TryGetValue(status.Device, out var sensor))
+                        {
+                            sensor.Status = status.Status;
+                            sensor.IsOnline = status.IsOnline;
+                            sensor.LastSeen = status.LastSeen;
+                            sensor.IpAddress = status.IpAddress;
+                        }
                     }
-                }
+                });
             }
             catch (Exception ex)
             {
@@ -159,12 +157,20 @@ namespace PeopleCounterDesktop.ViewModels
 
         private async Task LoadUserRoleAsync()
         {
+            // Use cached value — role does not change during a session
+            if (UserSession.IsAdmin.HasValue)
+            {
+                IsAdmin = UserSession.IsAdmin.Value;
+                return;
+            }
+
             try
             {
                 var cookie = await AuthCookieStore.GetCookie();
                 if (string.IsNullOrEmpty(cookie))
                 {
                     IsAdmin = false;
+                    UserSession.IsAdmin = false;
                     return;
                 }
 
@@ -172,6 +178,7 @@ namespace PeopleCounterDesktop.ViewModels
                     .GetFromJsonAsync<UserInfo>("auth/me");
 
                 IsAdmin = me?.Roles.Contains("Admin") == true;
+                UserSession.IsAdmin = IsAdmin;
             }
             catch (Exception ex)
             {
@@ -188,11 +195,14 @@ namespace PeopleCounterDesktop.ViewModels
 
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
+                    _sensorIndex.Clear();
                     Sensors.Clear();
                     foreach (var sensor in data)
                     {
+                        sensor.IsAdmin = IsAdmin;
                         sensor.ResetCommand = new Command(() =>
                             ResetDevice(sensor).FireAndForget());
+                        _sensorIndex[sensor.Device] = sensor;
                         Sensors.Add(sensor);
                     }
                 });
@@ -205,8 +215,9 @@ namespace PeopleCounterDesktop.ViewModels
 
         private async Task SetupSignalRAsync()
         {
-            await _signalR.StartAsync();
-            await _signalR.JoinBuilding(Building);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await _signalR.StartAsync(cts.Token);
+            await _signalR.JoinBuilding(Building, cts.Token);
 
             _sensorUpdatedSubscription = _signalR.Connection.On<PeopleCounterModel>(
                 "SensorUpdated",
@@ -214,21 +225,10 @@ namespace PeopleCounterDesktop.ViewModels
                 {
                     if (sensor.Location != Building) return;
 
-                    var existing = Sensors
-                        .FirstOrDefault(x => x.Device == sensor.Device);
-
+                    // All index and collection access on main thread — thread-safe
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        if (existing == null)
-                        {
-                            sensor.ResetCommand = new Command(() =>
-                                ResetDevice(sensor).FireAndForget());
-                            sensor.Status = "Online";
-                            sensor.IsOnline = true;
-                            sensor.LastSeen = DateTime.Now;
-                            Sensors.Add(sensor);
-                        }
-                        else
+                        if (_sensorIndex.TryGetValue(sensor.Device, out var existing))
                         {
                             existing.Total_IN = sensor.Total_IN;
                             existing.Total_Out = sensor.Total_Out;
@@ -237,6 +237,17 @@ namespace PeopleCounterDesktop.ViewModels
                             existing.Status = "Online";
                             existing.IsOnline = true;
                             existing.LastSeen = DateTime.Now;
+                        }
+                        else
+                        {
+                            sensor.IsAdmin = IsAdmin;
+                            sensor.ResetCommand = new Command(() =>
+                                ResetDevice(sensor).FireAndForget());
+                            sensor.Status = "Online";
+                            sensor.IsOnline = true;
+                            sensor.LastSeen = DateTime.Now;
+                            _sensorIndex[sensor.Device] = sensor;
+                            Sensors.Add(sensor);
                         }
                     });
                 });

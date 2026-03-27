@@ -60,6 +60,7 @@ namespace PeopleCounterDesktop.ViewModels
 
             AuthCookieStore.ClearCookie();
             AuthCookieStore.ClearUser();
+            UserSession.Clear();
 
             await App.NavigateToShellAsync();
         }

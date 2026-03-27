@@ -40,6 +40,13 @@ public class PeopleCounterModel : INotifyPropertyChanged
 
     public ICommand ResetCommand { get; set; }
 
+    private bool _isAdmin;
+    public bool IsAdmin
+    {
+        get => _isAdmin;
+        set { _isAdmin = value; Notify(); }
+    }
+
     public DateTime? LastSeen
     {
         get => _lastSeen;

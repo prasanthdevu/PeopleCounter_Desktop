@@ -160,7 +160,7 @@
                                     <!-- RESET BUTTON -->
                                     <Button Text="Reset"
                                     Command="{Binding ResetCommand}"
-                                    IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.IsAdmin}"
+                                    IsVisible="{Binding IsAdmin}"
                                     BackgroundColor="Red"
                                     TextColor="White"
                                     FontSize="12"/>

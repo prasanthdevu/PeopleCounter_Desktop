@@ -1,14 +1,13 @@
 using Microsoft.Maui.Controls;
 using PeopleCounterDesktop.ViewModels;
-using System;
 
 namespace PeopleCounterDesktop.Views;
 
 public partial class LoginPage : ContentPage
 {
-    public LoginPage()
+    public LoginPage(LoginViewModel vm)
     {
         InitializeComponent();
-        BindingContext = new LoginViewModel();
+        BindingContext = vm;
     }
 }

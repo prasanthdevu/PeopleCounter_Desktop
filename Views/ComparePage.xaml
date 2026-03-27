@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="PeopleCounterDesktop.Views.ComparePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!--  Filters  -->
+        <VerticalStackLayout
+            Grid.Row="0"
+            Padding="20,10,20,10"
+            Spacing="8">
+
+            <HorizontalStackLayout Spacing="15">
+
+                <!--  Date  -->
+                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Date" />
+                    <DatePicker
+                        BackgroundColor="#EEEEEE"
+                        Date="{Binding SelectedDate}"
+                        HeightRequest="44"
+                        WidthRequest="180" />
+                </VerticalStackLayout>
+
+                <!--  Filter type  -->
+                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Filter By" />
+                    <Picker
+                        BackgroundColor="#EEEEEE"
+                        HeightRequest="44"
+                        ItemsSource="{Binding FilterTypes}"
+                        SelectedItem="{Binding SelectedFilterType}"
+                        WidthRequest="160" />
+                </VerticalStackLayout>
+
+                <!--  Building picker  -->
+                <VerticalStackLayout
+                    IsVisible="{Binding IsBuilding}"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Building" />
+                    <Picker
+                        BackgroundColor="#EEEEEE"
+                        HeightRequest="44"
+                        ItemsSource="{Binding BuildingList}"
+                        SelectedItem="{Binding SelectedBuilding}"
+                        WidthRequest="200" />
+                </VerticalStackLayout>
+
+                <!--  Device picker  -->
+                <VerticalStackLayout
+                    IsVisible="{Binding IsDevice}"
+                    Spacing="4"
+                    VerticalOptions="Center">
+                    <Label FontAttributes="Bold" Text="Device" />
+                    <Picker
+                        BackgroundColor="#EEEEEE"
+                        HeightRequest="44"
+                        ItemsSource="{Binding DeviceList}"
+                        SelectedItem="{Binding SelectedDevice}"
+                        WidthRequest="200" />
+                </VerticalStackLayout>
+
+                <Button
+                    BackgroundColor="#1E88E5"
+                    Command="{Binding SearchCommand}"
+                    HeightRequest="44"
+                    Text="Search"
+                    TextColor="White"
+                    VerticalOptions="End"
+                    WidthRequest="120" />
+
+            </HorizontalStackLayout>
+
+            <!--  Loading indicator  -->
+            <ActivityIndicator
+                HeightRequest="32"
+                HorizontalOptions="Start"
+                IsRunning="{Binding IsLoading}"
+                IsVisible="{Binding IsLoading}"
+                Color="#1E88E5" />
+
+        </VerticalStackLayout>
+
+        <!--  Results table  -->
+        <ScrollView Grid.Row="1" Orientation="Both">
+            <VerticalStackLayout>
+
+                <!--  Header row  -->
+                <Grid
+                    BackgroundColor="#1E88E5"
+                    ColumnDefinitions="140,120,120,160,120,120,120,120,120,120"
+                    ColumnSpacing="1"
+                    IsVisible="{Binding HasResults}"
+                    Padding="0">
+                    <Label
+                        Grid.Column="0"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Device ID"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="1"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Location"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="2"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Sub-Location"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="3"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Hour"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="4"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Raw In"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="5"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Raw Out"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="6"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Raw Inside"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="7"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Disp. In"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="8"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Disp. Out"
+                        TextColor="White" />
+                    <Label
+                        Grid.Column="9"
+                        FontAttributes="Bold"
+                        HorizontalOptions="Center"
+                        Padding="8,6"
+                        Text="Disp. Inside"
+                        TextColor="White" />
+                </Grid>
+
+                <!--  Data rows  -->
+                <CollectionView ItemsSource="{Binding Results}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid
+                    ColumnDefinitions="140,120,120,160,120,120,120,120,120,120"
+                                ColumnSpacing="1"
+                                Padding="0"
+                                BackgroundColor="White">
+                                <BoxView
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="10"
+                                    HeightRequest="1"
+                                    BackgroundColor="#E0E0E0"
+                                    VerticalOptions="End" />
+                                <Label
+                                    Grid.Column="0"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding DeviceId}" />
+                                <Label
+                                    Grid.Column="1"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding Location}" />
+                                <Label
+                                    Grid.Column="2"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding SubLocation}" />
+                                <Label
+                                    Grid.Column="3"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding Hour, StringFormat='{0:HH:mm}'}" />
+                                <Label
+                                    Grid.Column="4"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding RawIn}" />
+                                <Label
+                                    Grid.Column="5"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding RawOut}" />
+                                <Label
+                                    Grid.Column="6"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding RawInside}" />
+                                <Label
+                                    Grid.Column="7"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding DisplayIn}" />
+                                <Label
+                                    Grid.Column="8"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding DisplayOut}" />
+                                <Label
+                                    Grid.Column="9"
+                                    HorizontalOptions="Center"
+                                    Padding="8,6"
+                                    Text="{Binding DisplayInside}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!--  Empty state  -->
+                <Label
+                    HorizontalOptions="Center"
+                    IsVisible="{Binding HasResults, Converter={StaticResource InvertedBoolConverter}}"
+                    Margin="0,40"
+                    Text="No results. Select filters and tap Search."
+                    TextColor="#9E9E9E" />
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+    </Grid>
+
+</ContentPage>

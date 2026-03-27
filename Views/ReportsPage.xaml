@@ -149,7 +149,7 @@
                     <DatePicker
                         BackgroundColor="#EEEEEE"
                         Date="{Binding FromDate}"
-                        Format="dd / yyyy"
+                        Format="MM / yyyy"
                         HeightRequest="44"
                         IsVisible="False"
                         WidthRequest="200">
@@ -216,7 +216,7 @@
                     <DatePicker
                         BackgroundColor="#EEEEEE"
                         Date="{Binding ToDate}"
-                        Format="dd / yyyy"
+                        Format="MM / yyyy"
                         HeightRequest="44"
                         IsVisible="False"
                         WidthRequest="200">
@@ -293,8 +293,8 @@
                 <lvc:AxesCollection>
                     <lvc:XamlAxis
                         Labeler="{Binding TimeFormatter}"
-                        MaxLimit="{Binding MaxX}"
-                        MinLimit="{Binding MinX}"
+                        MaxLimit="{Binding LineMaxX}"
+                        MinLimit="{Binding LineMinX}"
                         MinStep="{Binding MinStep}"
                         UnitWidth="{Binding TimeUnitWidth}" />
                 </lvc:AxesCollection>
