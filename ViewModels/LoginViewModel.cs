@@ -72,6 +72,7 @@ namespace PeopleCounterDesktop.ViewModels
 
                 if (result)
                 {
+                    AuthCookieStore.SetAuthenticated(true);
                     await AuthCookieStore.SaveUser(Username);
                     await App.NavigateToShellAsync();
                 }

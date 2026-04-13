@@ -11,18 +11,29 @@ namespace PeopleCounterDesktop.Services
     {
         private const string CookieKey = "AuthCookie";
         private const string UserKey = "User";
+        private const string AuthFlagKey = "IsAuthenticated";
+
+        // Synchronous, never throws — use this as the authoritative auth flag.
+        public static void SetAuthenticated(bool value) =>
+            Preferences.Default.Set(AuthFlagKey, value);
+
+        public static bool IsAuthenticated() =>
+            Preferences.Default.Get(AuthFlagKey, false);
 
         public static async Task SaveCookie(string cookie)
         {
             await SecureStorage.SetAsync(CookieKey, cookie);
         }
 
-        public static async Task<string?> GetCookie() { 
-            return await SecureStorage.GetAsync(CookieKey);
+        public static async Task<string?> GetCookie()
+        {
+            try { return await SecureStorage.GetAsync(CookieKey); }
+            catch { return null; }
         }
+
         public static void ClearCookie()
         {
-            SecureStorage.Remove(CookieKey);
+            try { SecureStorage.Remove(CookieKey); } catch { }
         }
 
         public static async Task SaveUser(string user)
@@ -32,11 +43,17 @@ namespace PeopleCounterDesktop.Services
 
         public static async Task<string?> GetUser()
         {
-            return await SecureStorage.GetAsync(UserKey);
+            try
+            {
+                var value = await SecureStorage.GetAsync(UserKey);
+                return string.IsNullOrEmpty(value) ? null : value;
+            }
+            catch { return null; }
         }
+
         public static void ClearUser()
         {
-            SecureStorage.Remove(UserKey);
+            try { SecureStorage.Remove(UserKey); } catch { }
         }
     }
 }

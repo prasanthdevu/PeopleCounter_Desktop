@@ -18,8 +18,7 @@ namespace PeopleCounterDesktop.ViewModels
 
         public ObservableCollection<PeopleCounterModel> Sensors { get; } = new();
 
-        // O(1) lookup for SignalR updates and status polling — kept in sync with Sensors
-        // All access happens on the main thread so a plain Dictionary is sufficient
+
         private readonly Dictionary<string, PeopleCounterModel> _sensorIndex = new();
 
         private PeriodicTimer? _statusTimer;
@@ -96,7 +95,6 @@ namespace PeopleCounterDesktop.ViewModels
             {
                 var statuses = await _api.GetSensorStatuses();
 
-                // All collection and index access must happen on the main thread
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     foreach (var status in statuses)
@@ -157,7 +155,6 @@ namespace PeopleCounterDesktop.ViewModels
 
         private async Task LoadUserRoleAsync()
         {
-            // Use cached value — role does not change during a session
             if (UserSession.IsAdmin.HasValue)
             {
                 IsAdmin = UserSession.IsAdmin.Value;
@@ -225,7 +222,6 @@ namespace PeopleCounterDesktop.ViewModels
                 {
                     if (sensor.Location != Building) return;
 
-                    // All index and collection access on main thread — thread-safe
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
                         if (_sensorIndex.TryGetValue(sensor.Device, out var existing))

@@ -18,8 +18,6 @@ namespace PeopleCounterDesktop
             Application.Current.UserAppTheme = AppTheme.Light;
             Services = services;
             InitializeComponent();
-            // Always use Shell as MainPage — switching to a plain ContentPage
-            // after Shell is set causes a black screen on WinUI.
             MainPage = Services.GetRequiredService<AppShell>();
             _ = NavigateToShellAsync();
         }
@@ -62,6 +60,15 @@ namespace PeopleCounterDesktop
         {
             try
             {
+                // If the user explicitly logged out, go straight to login
+                // without hitting the server â€” prevents stale-cookie race.
+                if (!AuthCookieStore.IsAuthenticated())
+                {
+                    await MainThread.InvokeOnMainThreadAsync(async () =>
+                        await Shell.Current.GoToAsync("//LoginPage"));
+                    return;
+                }
+
                 var api = Services.GetRequiredService<PeopleCounterApiService>();
 
                 var savedCookie = await AuthCookieStore.GetCookie();
@@ -76,6 +83,9 @@ namespace PeopleCounterDesktop
                 bool isLoggedIn = false;
                 try { isLoggedIn = await api.IsLoggedInAsync(); }
                 catch { isLoggedIn = false; }
+
+                if (!isLoggedIn)
+                    AuthCookieStore.SetAuthenticated(false);
 
                 await MainThread.InvokeOnMainThreadAsync(async () =>
                 {

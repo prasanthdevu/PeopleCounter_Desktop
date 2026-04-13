@@ -119,7 +119,6 @@ namespace PeopleCounterDesktop.ViewModels
 
         public async Task Init()
         {
-            // Reset chart data
             InValues.Clear();
             OutValues.Clear();
             BarInValues.Clear();
@@ -129,7 +128,6 @@ namespace PeopleCounterDesktop.ViewModels
             LineMinX = LineMaxX = double.NaN;
             _lastResult = null;
 
-            // Reset filters to defaults
             FromDate = DateTime.Today;
             ToDate = DateTime.Today.AddDays(1);
             FromTime = DateTime.Now.TimeOfDay;
@@ -170,7 +168,6 @@ namespace PeopleCounterDesktop.ViewModels
                 string.IsNullOrWhiteSpace(SelectedLocation))
                 return;
 
-            // Cancel any previous in-flight search
             _searchCts?.Cancel();
             _searchCts?.Dispose();
             _searchCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -228,7 +225,6 @@ namespace PeopleCounterDesktop.ViewModels
                     index++;
                 }
 
-                // Set LineMinX/LineMaxX from tick values (for the line chart)
                 var start = result.First().Time.Ticks;
                 var end = result.Last().Time.Ticks;
 
@@ -242,7 +238,6 @@ namespace PeopleCounterDesktop.ViewModels
                     _ => Math.Min(start + TimeUnitWidth * 10, end)
                 };
 
-                // Set MinX/MaxX from index values (for the bar chart)
                 MinX = 0;
 
                 MaxX = SelectedBucket switch
@@ -258,7 +253,6 @@ namespace PeopleCounterDesktop.ViewModels
             }
             catch (OperationCanceledException)
             {
-                // Search was superseded by a newer request — return silently
                 return;
             }
             catch (Exception ex)

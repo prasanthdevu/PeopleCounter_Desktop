@@ -56,16 +56,17 @@ namespace PeopleCounterDesktop.ViewModels
             if (!confirm)
                 return;
 
+            
+            AuthCookieStore.SetAuthenticated(false);
+            UserSession.Clear();
+
             await _api.Logout();
             await _signalR.StopAsync();
 
             AuthCookieStore.ClearCookie();
             AuthCookieStore.ClearUser();
-            UserSession.Clear();
 
-            // Expire all in-memory cookies so the next auth check starts clean.
-            // ClearCookie() only removes the persisted copy — the CookieContainer
-            // still holds the live session cookie until we expire it here.
+
             foreach (System.Net.Cookie cookie in
                 ApiClient.CookieContainer.GetCookies(ApiClient.Client.BaseAddress))
             {

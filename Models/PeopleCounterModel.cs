@@ -12,7 +12,7 @@ public class PeopleCounterModel : INotifyPropertyChanged
 
     int _in, _out, _cap;
     DateTime _time;
-    private bool _isOnline;        // ← only once
+    private bool _isOnline;        
     private string _status = "Offline";
     private DateTime? _lastSeen;
     private string _ipAddress = "";

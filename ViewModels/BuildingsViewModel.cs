@@ -90,7 +90,6 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task LoadUserRoleAsync()
     {
-        // Use cached value — role does not change during a session
         if (UserSession.IsAdmin.HasValue)
         {
             IsAdmin = UserSession.IsAdmin.Value;
@@ -132,10 +131,8 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
 
             var data = await buildingsTask;
 
-            // Update in place using index — O(n) total instead of O(n²)
             var newNames = new HashSet<string>(data.Select(d => d.Building));
 
-            // Remove stale buildings (iterate backwards to avoid index shifting)
             for (int i = Buildings.Count - 1; i >= 0; i--)
             {
                 var b = Buildings[i];
@@ -146,7 +143,6 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
                 }
             }
 
-            // Update existing or add new
             foreach (var d in data)
             {
                 if (_buildingIndex.TryGetValue(d.Building, out var existing))
@@ -175,7 +171,6 @@ public class BuildingsViewModel : INotifyPropertyChanged, IDisposable
             IsLoading = false;
         }
 
-        // Unsubscribe first to avoid duplicate handlers, then re-subscribe
         if (_subscribed)
         {
             _signalR.Reconnected -= OnSignalRReconnected;
