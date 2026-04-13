@@ -18,7 +18,9 @@ namespace PeopleCounterDesktop
             Application.Current.UserAppTheme = AppTheme.Light;
             Services = services;
             InitializeComponent();
-            MainPage = new ContentPage();
+            // Always use Shell as MainPage — switching to a plain ContentPage
+            // after Shell is set causes a black screen on WinUI.
+            MainPage = Services.GetRequiredService<AppShell>();
             _ = NavigateToShellAsync();
         }
 
@@ -61,6 +63,7 @@ namespace PeopleCounterDesktop
             try
             {
                 var api = Services.GetRequiredService<PeopleCounterApiService>();
+
                 var savedCookie = await AuthCookieStore.GetCookie();
                 if (!string.IsNullOrEmpty(savedCookie))
                 {
@@ -71,37 +74,24 @@ namespace PeopleCounterDesktop
                 }
 
                 bool isLoggedIn = false;
-                try
-                {
-                    isLoggedIn = await api.IsLoggedInAsync();
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"API CHECK FAILED: {ex.Message}");
-                }
+                try { isLoggedIn = await api.IsLoggedInAsync(); }
+                catch { isLoggedIn = false; }
 
-                MainThread.BeginInvokeOnMainThread(() =>
+                await MainThread.InvokeOnMainThreadAsync(async () =>
                 {
-                    try
-                    {
-                        Application.Current.MainPage = isLoggedIn
-                            ? Services.GetRequiredService<AppShell>()
-                            : Services.GetRequiredService<LoginPage>();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"PAGE SET FAILED: {ex.Message}");
-                    }
+                    if (isLoggedIn)
+                        await Shell.Current.GoToAsync("//Home");
+                    else
+                        await Shell.Current.GoToAsync("//LoginPage");
                 });
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"NAVIGATE FAILED: {ex.Message}");
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    Application.Current.MainPage = Services.GetRequiredService<LoginPage>();
-                });
+                System.Diagnostics.Debug.WriteLine($"NavigateToShellAsync failed: {ex}");
+                await MainThread.InvokeOnMainThreadAsync(async () =>
+                    await Shell.Current.GoToAsync("//LoginPage"));
             }
         }
+
     }
 }

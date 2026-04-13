@@ -9,7 +9,13 @@
     Shell.ForegroundColor="#1E88E5"
     FlyoutBehavior="Flyout">
 
-
+    <!-- Login page — hidden from flyout, flyout disabled while on it -->
+    <ShellContent
+        Route="LoginPage"
+        FlyoutItemIsVisible="False"
+        Shell.FlyoutBehavior="Disabled"
+        Shell.NavBarIsVisible="False"
+        ContentTemplate="{DataTemplate views:LoginPage}" />
 
     <Shell.FlyoutHeader>
         <VerticalStackLayout Padding="20" BackgroundColor="#1E88E5">
